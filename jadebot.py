@@ -132,6 +132,10 @@ def start_telegram_bot():
 
 
 def main():
+    print("jadebot.py 不再作为交易入口。它不会随机生成盈亏，也不会在这里发实盘单。")
+    print("回测: python -m jadebot backtest")
+    print("模拟盘: python -m jadebot paper")
+    return
     """主函数"""
     print("\n" + "="*60)
     print("  🤖 JadeBot v0.1 - 自动化交易助手")

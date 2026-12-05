@@ -244,74 +244,7 @@ class JadeBot:
             "portfolio": self.portfolio
         }
 
-# 主程序
+
 if __name__ == "__main__":
-    bot = JadeBot()
-    
-    # 加载数据
-    data_dir = Path("/home/jace/jadebot/user_data/data/binance")
-    btc_file = data_dir / "BTC_USDT-1h.feather"
-    
-    if btc_file.exists():
-        df = pd.read_feather(btc_file)
-        df['ema_200'] = ta.EMA(df, timeperiod=200)
-        df['rsi'] = ta.RSI(df, timeperiod=14)
-        df['ema_20'] = ta.EMA(df, timeperiod=20)
-        
-        # 计算MACD
-        ema12 = df['close'].ewm(span=12, adjust=False).mean()
-        ema26 = df['close'].ewm(span=26, adjust=False).mean()
-        df['macd'] = ema12 - ema26
-        df['macd_signal'] = df['macd'].ewm(span=9, adjust=False).mean()
-        df['macd_hist'] = df['macd'] - df['macd_signal']
-        
-        print("=" * 70)
-        print("🤖 JadeBot Multi-Agent System 启动")
-        print("=" * 70)
-        print(f"数据范围: {df['close'].index[0]} 到 {df['close'].index[-1]}")
-        print(f"K线数量: {len(df)}")
-        print()
-        
-        # 模拟运行最后一个完整周期
-        print("📊 运行模拟交易...\n")
-        cycle_data = bot.run_cycle(df)
-        
-        market = cycle_data["market"]
-        risk = cycle_data["risk"]
-        
-        print(f"✅ 周期 {cycle_data['cycle']}:")
-        print(f"   价格: ${market['price']:.2f}")
-        print(f"   RSI: {market['rsi']:.2f}")
-        print(f"   趋势: {market['trend']}")
-        print(f"   建议: {market['action']}")
-        print(f"   置信度: {market['confidence']:.1f}%")
-        print()
-        print(f"🛡️  风控状态:")
-        print(f"   日盈亏: ${risk['daily_pnl']:.2f}")
-        print(f"   连续亏损: {risk['consecutive_losses']}次")
-        print(f"   可交易: {'✅ 是' if not risk['stop_trading'] else '🛑 否'}")
-        if risk['warnings']:
-            for w in risk['warnings']:
-                print(f"   ⚠️  {w}")
-        print()
-        print(f"💼 持仓状态:")
-        open_positions = [p for p in bot.portfolio['positions'] if p['status'] == 'open']
-        print(f"   持仓数: {len(open_positions)}")
-        print(f"   可用资金: ${1000 - sum(p['size'] for p in open_positions):.2f} USDT")
-        print()
-        
-        # 显示交易历史
-        if bot.portfolio['trades']:
-            print("📜 最近交易:")
-            for trade in bot.portfolio['trades'][-5:]:
-                print(f"   [{trade['type']}] ${trade['price']:.2f} - {trade.get('reason', '')}")
-        
-        print("\n" + "=" * 70)
-        print("✅ 多Agent系统运行完成")
-        print("=" * 70)
-        print("\n💡 如何运行实时模拟:")
-        print("   cd ~/jadebot")
-        print("   source venv/bin/activate")
-        print("   python multi_agent.py")
-        print("\n📊 要启动Freqtrade真实模拟:")
-        print("   freqtrade trade --strategy SimpleStableRSI --config config_final.json")
+    print("multi_agent.py 的本地模拟已停用。它没有按下一根开盘成交，也没有样本外检验。")
+    print("请用: python -m jadebot backtest  或  python -m jadebot paper")

@@ -395,33 +395,12 @@ class JadeBotV6:
         return signal
 
 def main():
-    """主函数"""
-    print("🤖 JadeBot v0.6 - HyperGrok Style Trading System")
-    print("Based on: https://github.com/galleonlabs/hypergrok-trading-desk")
-    print()
-    
-    # 初始化
-    bot = JadeBotV6('config_final.json')
-    
-    # 模拟数据
-    dates = pd.date_range(end=datetime.now(), periods=100, freq='h')
-    prices = [50000 + sum(np.random.normal(0, 100) for _ in range(i)) for i in range(100)]
-    df = pd.DataFrame({
-        'close': prices,
-        'open': [p + np.random.normal(0, 50) for p in prices],
-        'high': [p + np.random.normal(0, 100) for p in prices],
-        'low': [p - np.random.normal(0, 100) for p in prices]
-    }, index=dates)
-    
-    # 计算指标
-    df['rsi'] = ta.RSI(df, timeperiod=14)
-    df['ema_200'] = ta.EMA(df, timeperiod=200)
-    
-    # 运行交易周期
-    for i in range(5):  # 测试5个周期
-        bot.run_cycle(df.iloc[i:i+50])
-        time.sleep(1)
+    """旧的随机价格演示已停用。"""
+    print("multi_agent_v6 的随机价格演示已停用。不会用随机数生成盈亏。")
+    print("回测: python -m jadebot backtest")
+    print("模拟盘: python -m jadebot paper")
+    return
 
-if __name__ == '__main__':
-    import numpy as np
+
+if __name__ == "__main__":
     main()
