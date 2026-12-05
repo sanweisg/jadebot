@@ -37,3 +37,12 @@ Thumbs.db
 # Config with secrets
 config_*.json
 !config_final.json
+.api_creds
+.env
+.env.*
+LIVE_CONSENT
+
+# Paper session (local only)
+state/
+logs/
+data/cache/

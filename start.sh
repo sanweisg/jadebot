@@ -1,29 +1,21 @@
-# JadeBot - 一键启动脚本
-# 保存为 ~/jadebot/start.sh，双击运行
+#!/usr/bin/env bash
+# 模拟盘 / 回测菜单。不启动多 Agent 随机模拟，也不发实盘单。
+set -euo pipefail
+cd "$(dirname "$0")"
 
-cd ~/jadebot
-source venv/bin/activate
-
-echo "============================================"
-echo "🤖 JadeBot 控制面板"
-echo "============================================"
-echo ""
-echo "请选择操作："
-echo "1. 启动多Agent模拟"
-echo "2. 启动FreqUI面板（浏览器查看）"
-echo "3. 启动模拟交易（后台运行）"
-echo "4. 查看实时日志"
-echo "5. 停止所有进程"
+echo "JadeBot"
+echo "1. 自动检查（模拟盘能跑、默认不发实盘单）"
+echo "2. 回测"
+echo "3. 模拟盘跑一轮"
+echo "4. 模拟盘循环（Ctrl+C 停止）"
 echo "0. 退出"
-echo ""
-read -p "输入选项: " choice
+read -r -p "选项: " choice
 
-case $choice in
-  1) python multi_agent.py ;;
-  2) freqtrade webserver --config config_final.json ;;
-  3) freqtrade trade --strategy SimpleStableRSI --config config_final.json > user_data/logs/trade.log 2>&1 & echo "已启动，PID: $!" ;;
-  4) tail -f user_data/logs/trade.log ;;
-  5) pkill -f "freqtrade" && pkill -f "multi_agent" && echo "已停止" ;;
+case "$choice" in
+  1) python3 -m jadebot check ;;
+  2) python3 -m jadebot backtest ;;
+  3) python3 -m jadebot paper --once ;;
+  4) python3 -m jadebot paper ;;
   0) exit 0 ;;
-  *) echo "无效选项" ;;
+  *) echo "无效选项" ; exit 1 ;;
 esac

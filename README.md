@@ -1,60 +1,109 @@
-# JadeBot - 加密货币智能交易系统
+# JadeBot 模拟盘
 
-基于Freqtrade + 多Agent架构的智能交易机器人
+这是一个现货模拟盘和回测程序。它用 Binance 公开 K 线（不需要 API key），按写死的规则产生信号，在下一根 K 线开盘记纸面成交，并扣除手续费和滑点。
 
-## 快速开始
+2024-01-01 至 2026-12-01（UTC）的 1 小时回测里，三条规则都没有通过样本外门槛。**不要用它做实盘。** 这次提交也不发送交易所订单。
 
-### 1. 启动多Agent系统
+以前 `jadebot_v2.py` 里的盈亏来自随机数。那个循环已经去掉。现在的盈亏只来自下面这套成交规则。旧的多 Agent 说明、Cognee、Reflexio 文档不是这套系统的使用说明，也不能当成收益证据。
+
+完整数字、折段表和规则原文在 [reports/backtest_report_zh.md](reports/backtest_report_zh.md)。小数全精度在 [reports/backtest_summary.json](reports/backtest_summary.json)。
+
+## 这次实际跑出来的结果
+
+- 标的：BTC/USDT、ETH/USDT 现货
+- 周期：1h
+- 区间：2024-01-01 00:00 UTC 至 2026-12-01 00:00 UTC（不含终点），对齐后 25560 根 K 线，最后一根是 2026-11-30 23:00 UTC
+- 数据：`data-api.binance.vision` 的公开 K 线，指纹 `1f8d683089174212`
+- 成本：手续费 0.1% + 滑点 0.05%，买卖各算一次。买入价再乘 1.0005，卖出价再乘 0.9995
+- 成交：信号用当根收盘，下一根开盘才成交
+- 资金：起始 1000 USDT。单标的不超过权益的 25%，最多 2 个持仓，止损 5%，权益回撤达到 15% 就平仓并停机
+- 样本外：先留出 180 天，之后每 90 天一段，每段从 1000 USDT 重新开始。规则参数没有在折段里再搜索
+
+样本外门槛（事先写定）：平均折段收益大于 0，至少一半折段为正，样本外交易至少 30 笔，最差折段回撤不超过 35%。
+
+| 策略 | 全样本收益 | 全样本最大回撤 | 全样本交易 | 胜率 | 全样本停机 | 样本外平均收益 | 正收益折段 | 样本外交易 | 最差折段回撤 | 通过 |
+|---|---:|---:|---:|---:|---|---:|---:|---:|---:|---|
+| simple_stable_rsi | -15.36% | 16.79% | 67 | 44.78% | 是 | -0.88% | 4/10 | 75 | 10.46% | 否 |
+| ma_trend | 1.15% | 15.19% | 146 | 19.86% | 是 | -4.50% | 1/10 | 610 | 15.07% | 否 |
+| momentum_regime | -12.78% | 15.44% | 248 | 19.76% | 是 | -10.96% | 0/10 | 1559 | 15.40% | 否 |
+
+`ma_trend` 的全样本终值略高于起点，但途中已经触发 15% 回撤停机，样本外 10 段里只有 1 段为正。这不能当成优势。
+
+同一区间的等权买入持有（各 50%，第一根开盘买入，最后一根收盘卖出，含同样的费用和滑点）终值 1066.65 USDT，收益 6.67%。裸价格（第一根收盘到最后一根收盘）：BTC/USDT +40.35%（42475.23 → 59612.76），ETH/USDT -27.45%（2295.51 → 1665.49）。这只是对照，没有拿去参加上面的门槛。
+
+2026-12-05 的一份独立回测附件也没有策略通过样本外门槛。附件里的全样本 `ma_trend` 是 +14.22%，样本外平均是 -1.96%；BTC 裸价格写成 +28.08%，ETH 为 -27.31%，等权扣成本后约 +0.08%。那次的 `ma_trend` / `momentum_regime` 具体阈值没有随附件公开，和本仓库写死的规则不是同一套实现。两套数字都说明当时不该上实盘，不要合成一个更好看的结果。
+
+规则在跑数之前就写在 `jadebot/strategies.py`，跑完没有按结果改参数。
+
+## 安装
+
+需要 Python 3.11 或更新版本。
+
 ```bash
-cd ~/jadebot && source venv/bin/activate && python multi_agent.py
+python3 -m pip install -r requirements.txt
 ```
 
-### 2. 启动可视化面板
+依赖只有 `numpy` 和 `pandas`。下载 K 线用的是 Python 标准库，不需要交易所 key。
+
+仓库里已经放了这次回测用的 K 线（`data/klines/`）。有这些文件时，回测可以离线复现。
+
+## 回测
+
+在仓库根目录：
+
 ```bash
-# FreqUI面板
-freqtrade webserver --config config_final.json
-# 浏览器打开: http://localhost:8080
-
-# Streamlit面板
-streamlit run dashboard.py
-# 浏览器打开: http://localhost:8501
+python3 -m jadebot backtest
+python3 -m jadebot backtest --offline
 ```
 
-### 3. 运行模拟交易
+`--offline` 只读本地 K 线。不加这个参数时，如果本地文件盖不住配置里的区间，程序会向公开接口补洞。默认区间和成本在 `config/paper.json`。
+
+## 模拟盘
+
 ```bash
-# 后台运行24小时
-freqtrade trade --strategy SimpleStableRSI --config config_final.json > user_data/logs/trade.log 2>&1 &
-
-# 查看实时日志
-tail -f user_data/logs/trade.log
-
-# 停止
-pkill -f "freqtrade trade"
+python3 -m jadebot paper --once
+python3 -m jadebot paper
 ```
 
-## 项目结构
-```
-~/jadebot/
-├── user_data/
-│   ├── strategies/          # 策略代码
-│   │   ├── SimpleStableRSI.py  # 最终推荐策略
-│   │   └── SimpleRSI.py
-│   ├── data/binance/        # 历史数据
-│   ├── logs/                # 运行日志
-│   └── tradesv3.dryrun.sqlite  # 模拟交易数据库
-├── config_final.json        # 主配置
-├── multi_agent.py           # 多Agent系统
-├── dashboard.py             # Streamlit面板
-├── README.md
-└── ...
+`paper` 会一直轮询，默认每 300 秒一次，Ctrl+C 停止。第一次启动不回放历史：只记录最新已收盘 K 线上的信号，下一根开盘才记纸面成交。
+
+也可以：
+
+```bash
+./start_self_learning.sh
 ```
 
-## 策略说明
-- **SimpleStableRSI**: RSI超卖买入 + EMA趋势过滤
-- 止损: -5%
-- 止盈: 分阶段 10%/5%/2%
-- 连续亏损2次自动停手
+这个脚本现在只启动模拟盘。它不会再启动 Cognee 或 Reflexio，也不会改 crontab。
 
-## 文件位置
-- 所有文件都在: `/home/jace/jadebot/`
-- 备份已推送到GitHub: sanweisg/jadebot
+跑起来之后看：
+
+- `logs/agent.log`：每轮做了什么
+- `state/paper_state.json`：现金、持仓、是否停机
+- `logs/trades.jsonl`：已经平掉的纸面交易
+
+这些目录在 `.gitignore` 里，不要把它们提交上去。默认策略是 `simple_stable_rsi`，用来把管线跑通。它没有通过样本外门槛。
+
+检查模拟盘能跑、并且默认不会发实盘单：
+
+```bash
+python3 -m jadebot check
+```
+
+## 实盘之前还缺什么
+
+现在缺的不是开关，是证据和你本人的决定。下面几件要同时成立，才谈得上再改代码去发单：
+
+1. 有一条规则在扣掉手续费和滑点之后，通过上面的样本外门槛。这次没有。
+2. 你书面同意可能亏损，并把下面这句话原样写进 `state/LIVE_CONSENT`（这个文件不要提交）：
+
+   `我同意使用 JadeBot 进行实盘交易，并接受可能损失全部本金。`
+
+3. 你自己选定交易所，并写下能接受亏光的资金上限。
+4. API key 只放在环境变量 `JADEBOT_API_KEY` 和 `JADEBOT_API_SECRET` 里。不要写进仓库，不要写进 `config/paper.json`。
+5. 你亲自把 `config/paper.json` 里的 `live.enabled` 和 `live.oos_gate_passed` 改成 true。
+
+即使这五件都做了，当前版本的 `TRANSMISSION_ENABLED` 仍是 false。`send_exchange_order` 会拒绝，不会向交易所提交订单。Freqtrade 配置文件里的 `dry_run` 也仍然是 true。
+
+## 风险
+
+加密货币波动大。回测没有建模交易所宕机、拒单或跳空以外的成交失败。三条规则在全样本里都触发过回撤停机。模拟盘日志只能证明程序在记账，不能证明以后会赚钱。
